@@ -1,0 +1,33 @@
+version: '3.8'
+services:
+  backend:
+    build: .
+    env_file: .env.example
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - mock-payment
+    volumes:
+      - ./app:/app
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  mock-payment:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["uvicorn", "mock_payment.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ./mock_payment:/app/mock_payment
+    ports:
+      - "8001:8000"
+volumes:
+  pgdata:

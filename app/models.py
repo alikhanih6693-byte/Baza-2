@@ -1,74 +1,84 @@
-from typing import Optional
+from typing import Optional, List
 from datetime import datetime
 from sqlmodel import SQLModel, Field, Relationship
 
 class Role(SQLModel, table=True):
-    id: Optional[int] = Field(default=None, primary_key=True)
-    name: str
-    description: Optional[str] = None
-    users: list["User"] = Relationship(back_populates="role")
-    permissions: list["RolePermission"] = Relationship(back_populates="role")
+    __tablename__ = "roles"
 
-class Permission(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
-    name: str
+    name: str = Field(index=True, unique=True)
     description: Optional[str] = None
-    roles: list["RolePermission"] = Relationship(back_populates="permission")
+    users: List["User"] = Relationship(back_populates="role")
 
-class RolePermission(SQLModel, table=True):
-    role_id: Optional[int] = Field(default=None, foreign_key="role.id", primary_key=True)
-    permission_id: Optional[int] = Field(default=None, foreign_key="permission.id", primary_key=True)
-    role: Optional[Role] = Relationship(back_populates="permissions")
-    permission: Optional[Permission] = Relationship(back_populates="roles")
 
 class User(SQLModel, table=True):
+    __tablename__ = "users"
+
     id: Optional[int] = Field(default=None, primary_key=True)
     email: str = Field(index=True, nullable=False, unique=True)
     password: str
     name: Optional[str] = None
-    role_id: Optional[int] = Field(default=None, foreign_key="role.id")
+    role_id: Optional[int] = Field(default=None, foreign_key="roles.id")
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
     role: Optional[Role] = Relationship(back_populates="users")
-    enrollments: list["Enrollment"] = Relationship(back_populates="user")
-    payments: list["Payment"] = Relationship(back_populates="user")
+    enrollments: List["Enrollment"] = Relationship(back_populates="user")
+    payments: List["Payment"] = Relationship(back_populates="user")
+    authored_courses: List["Course"] = Relationship(back_populates="author")
+
 
 class Course(SQLModel, table=True):
+    __tablename__ = "courses"
+
     id: Optional[int] = Field(default=None, primary_key=True)
-    title: str
+    title: str = Field(index=True)
     description: Optional[str] = None
-    author_id: Optional[int] = Field(default=None, foreign_key="user.id")
-    price: Optional[float] = 0.0
+    author_id: Optional[int] = Field(default=None, foreign_key="users.id")
+    price: float = Field(default=0.0)
     created_at: datetime = Field(default_factory=datetime.utcnow)
-    author: Optional[User] = Relationship()
-    lessons: list["Lesson"] = Relationship(back_populates="course")
-    enrollments: list["Enrollment"] = Relationship(back_populates="course")
-    payments: list["Payment"] = Relationship(back_populates="course")
+
+    author: Optional[User] = Relationship(back_populates="authored_courses")
+    lessons: List["Lesson"] = Relationship(back_populates="course")
+    enrollments: List["Enrollment"] = Relationship(back_populates="course")
+    payments: List["Payment"] = Relationship(back_populates="course")
+
 
 class Lesson(SQLModel, table=True):
+    __tablename__ = "lessons"
+
     id: Optional[int] = Field(default=None, primary_key=True)
-    course_id: Optional[int] = Field(default=None, foreign_key="course.id")
-    title: str
+    course_id: int = Field(foreign_key="courses.id")
+    title: str = Field(index=True)
     content: Optional[str] = None
     media_url: Optional[str] = None
-    position: Optional[int] = 0
+    position: int = Field(default=0)
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
     course: Optional[Course] = Relationship(back_populates="lessons")
 
+
 class Enrollment(SQLModel, table=True):
+    __tablename__ = "enrollments"
+
     id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: Optional[int] = Field(default=None, foreign_key="user.id")
-    course_id: Optional[int] = Field(default=None, foreign_key="course.id")
+    user_id: int = Field(foreign_key="users.id")
+    course_id: int = Field(foreign_key="courses.id")
     enrolled_at: datetime = Field(default_factory=datetime.utcnow)
-    progress: Optional[float] = 0.0
+    progress: float = Field(default=0.0, ge=0.0, le=100.0)
+
     user: Optional[User] = Relationship(back_populates="enrollments")
     course: Optional[Course] = Relationship(back_populates="enrollments")
 
+
 class Payment(SQLModel, table=True):
+    __tablename__ = "payments"
+
     id: Optional[int] = Field(default=None, primary_key=True)
-    user_id: Optional[int] = Field(default=None, foreign_key="user.id")
-    course_id: Optional[int] = Field(default=None, foreign_key="course.id")
-    amount: float = 0.0
-    status: str = "pending"
+    user_id: int = Field(foreign_key="users.id")
+    course_id: int = Field(foreign_key="courses.id")
+    amount: float = Field(default=0.0, ge=0.0)
+    status: str = Field(default="pending")
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
     user: Optional[User] = Relationship(back_populates="payments")
     course: Optional[Course] = Relationship(back_populates="payments")
